@@ -7,4 +7,6 @@ mod file;
 mod format;
 
 pub use error::Error;
-pub use file::{decrypt_file, encrypt_file};
+pub use file::{
+    Progress, decrypt_file, decrypt_file_with_progress, encrypt_file, encrypt_file_with_progress,
+};

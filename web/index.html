@@ -76,6 +76,7 @@
             <span id="submit-label">Encrypt file</span>
             <span class="arrow" id="arrow" aria-hidden="true">→</span>
           </button>
+          <a class="activity-jump" id="activity-jump" href="#activity" hidden>View live activity ↓</a>
           <p class="sr-only" id="announcement" role="status"></p>
 
           <div class="result" id="result" hidden>
@@ -86,22 +87,21 @@
           <noscript><p class="error">Enable JavaScript to use the file vault.</p></noscript>
         </form>
 
-        <aside class="side" aria-labelledby="local-title">
-          <div class="art" aria-hidden="true">
-            <div class="orbit orbit-outer"></div>
-            <div class="orbit orbit-inner"></div>
-            <div class="vault-door"><div class="vault-face"><span class="vault-shackle"></span><span class="vault-lock"></span></div></div>
-            <div class="orbit-dot"></div>
+        <aside class="side activity" id="activity" aria-labelledby="activity-title">
+          <div class="activity-heading">
+            <h2 id="activity-title">Live activity</h2>
+            <span class="activity-state" id="activity-state" data-state="idle" role="status">Idle</span>
           </div>
-          <div class="side-copy">
-            <h2 id="local-title">Local by design</h2>
-            <p>Files are processed on this device. Save the result as a download.</p>
-            <ul>
-              <li><span aria-hidden="true">✓</span> AES-256-GCM encryption</li>
-              <li><span aria-hidden="true">✓</span> Compatible with the keyvault CLI</li>
-            </ul>
-            <p class="reminder"><i class="lock" aria-hidden="true"></i> Keep your passphrase. It’s required to recover your file.</p>
+          <p class="activity-intro">Follow key operations and authenticated chunks as they happen.</p>
+          <dl class="activity-metrics">
+            <div><dt>Chunks processed</dt><dd id="activity-chunks">0</dd></div>
+            <div><dt>Data processed</dt><dd id="activity-bytes">0 bytes</dd></div>
+          </dl>
+          <div class="activity-console" role="region" aria-label="Activity log" tabindex="0">
+            <p class="activity-empty" id="activity-empty">Waiting for an operation</p>
+            <ol class="activity-log" id="activity-log"></ol>
           </div>
+          <p class="activity-note"><i class="lock" aria-hidden="true"></i> Activity shows operation details and counts. Keep your passphrase to recover your file.</p>
         </aside>
       </div>
     </main>

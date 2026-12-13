@@ -39,6 +39,8 @@ Open the `http://127.0.0.1:…/` address printed in the terminal. Choose **Encry
 
 The server listens on a loopback port chosen at launch. All frontend assets are embedded in the executable. Files and passphrases travel only between your browser and the local server. The server processes one file at a time. The browser buffers the download before offering it for saving, so use the CLI when the browser cannot hold the result. Browser passphrases are limited to 1,024 UTF-8 bytes.
 
+The **Live activity** panel follows the operation as it runs. It shows Argon2id key derivation, DEK generation and wrapping or authenticated unwrapping, chunk and byte totals, and the final authentication record. Large files display sampled chunk entries with cumulative totals. The result becomes available for download after file processing and transfer complete.
+
 ## Encryption design
 
 Each encryption operation generates a 16-byte salt, a 32-byte data encryption key (DEK), a 12-byte wrapping nonce and a 7-byte STREAM nonce prefix using the operating system random number generator. Argon2id v1.3 derives the 32-byte key encryption key (KEK) from the passphrase and salt. The KEK wraps the DEK with AES-256-GCM. The DEK encrypts the file with AES-256-GCM through RustCrypto STREAM `StreamBE32`. [OS randomness](https://docs.rs/getrandom/0.4.4/getrandom/) [AES-GCM](https://docs.rs/aes-gcm/0.11.1/aes_gcm/) [RustCrypto STREAM](https://docs.rs/aead-stream/0.6.0/aead_stream/)

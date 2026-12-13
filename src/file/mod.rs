@@ -11,8 +11,25 @@ use zeroize::Zeroizing;
 
 use crate::Error;
 
-pub use decrypt::decrypt_file;
-pub use encrypt::encrypt_file;
+pub use decrypt::{decrypt_file, decrypt_file_with_progress};
+pub use encrypt::{encrypt_file, encrypt_file_with_progress};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Progress {
+    HeaderValidated,
+    ParametersGenerated,
+    DerivingKek,
+    KekDerived,
+    DekGenerated,
+    DekWrapped,
+    DekUnwrapped,
+    StreamStarted,
+    Record {
+        number: u64,
+        plaintext_len: usize,
+        final_record: bool,
+    },
+}
 
 fn open_input(input: &Path, output: &Path) -> Result<File, Error> {
     if input == output {

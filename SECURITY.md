@@ -19,6 +19,8 @@ Every file uses a fresh random DEK. The KEK is used solely for one AES-GCM key w
 
 The browser sends the passphrase in the upload body. The interface clears the password fields on submission and keeps the result in a temporary browser download object until the user starts another operation or leaves the page. Keyvault uses a private staging directory on the host for the uploaded file and completed result. The staging directory is removed on normal completion and on handled errors. Forced termination can leave `keyvault-web-*` files containing plaintext in the system temporary directory.
 
+Live activity is scoped to the initiating request and held in the current page. It reports operation names, record sizes, byte counts and error messages. The log excludes passphrases, key material, salt and nonce values, tags, paths and file contents. Decryption can report an authenticated record before the end of the file. The download becomes available after the final record authenticates and the completed output transfers to the browser. If the browser disconnects during cryptography, the server can finish the operation before releasing its temporary files and processing slot.
+
 ## Process and recovery limits
 
 The program wipes application-owned passphrases, raw keys, KDF work memory and streaming buffers where practical. RustCrypto's zeroization features clear supported cipher state. Terminal input, compiler moves, registers, library internals, operating system caches, swap and crash dumps can retain copies. Run on a trusted host and terminal. Host compromise, privileged inspection, a keylogger and forced termination fall outside this protection. [Zeroize guarantees](https://docs.rs/zeroize/1.9.2/zeroize/#what-guarantees-does-this-crate-provide)

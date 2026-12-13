@@ -5,8 +5,8 @@ use aes_gcm::Aes256Gcm;
 use zeroize::Zeroizing;
 
 use super::{SecretKey, TAG_LEN};
-use crate::Error;
 use crate::format::{CHUNK_SIZE, STREAM_NONCE_LEN};
+use crate::{Error, Progress};
 
 const RECORD_SIZE: usize = CHUNK_SIZE + TAG_LEN;
 
@@ -16,9 +16,11 @@ pub(crate) fn encrypt(
     dek: SecretKey,
     nonce: &[u8; STREAM_NONCE_LEN],
     aad: &[u8],
+    progress: &mut impl FnMut(Progress),
 ) -> Result<(), Error> {
     let mut encryptor = EncryptorBE32::from_aead(Aes256Gcm::new((&*dek).into()), nonce.into());
     drop(dek);
+    progress(Progress::StreamStarted);
     let mut buffer = Zeroizing::new(Vec::with_capacity(RECORD_SIZE));
     let mut position = 0;
     loop {
@@ -30,6 +32,7 @@ pub(crate) fn encrypt(
                 .encrypt_last_in_place(aad, &mut *buffer)
                 .map_err(|_| Error::Encryption)?;
             output.write_all(&buffer)?;
+            progress(record(position, len, true));
             return Ok(());
         }
         if position == u32::MAX {
@@ -39,6 +42,7 @@ pub(crate) fn encrypt(
             .encrypt_next_in_place(aad, &mut *buffer)
             .map_err(|_| Error::Encryption)?;
         output.write_all(&buffer)?;
+        progress(record(position, len, false));
         position += 1;
     }
 }
@@ -49,9 +53,11 @@ pub(crate) fn decrypt(
     dek: SecretKey,
     nonce: &[u8; STREAM_NONCE_LEN],
     aad: &[u8],
+    progress: &mut impl FnMut(Progress),
 ) -> Result<(), Error> {
     let mut decryptor = DecryptorBE32::from_aead(Aes256Gcm::new((&*dek).into()), nonce.into());
     drop(dek);
+    progress(Progress::StreamStarted);
     let mut buffer = Zeroizing::new(Vec::with_capacity(RECORD_SIZE));
     let mut position = 0;
     loop {
@@ -66,6 +72,7 @@ pub(crate) fn decrypt(
                 .decrypt_last_in_place(aad, &mut *buffer)
                 .map_err(|_| Error::Authentication)?;
             output.write_all(&buffer)?;
+            progress(record(position, buffer.len(), true));
             return Ok(());
         }
         if position == u32::MAX {
@@ -75,7 +82,16 @@ pub(crate) fn decrypt(
             .decrypt_next_in_place(aad, &mut *buffer)
             .map_err(|_| Error::Authentication)?;
         output.write_all(&buffer)?;
+        progress(record(position, buffer.len(), false));
         position += 1;
+    }
+}
+
+fn record(position: u32, plaintext_len: usize, final_record: bool) -> Progress {
+    Progress::Record {
+        number: u64::from(position) + 1,
+        plaintext_len,
+        final_record,
     }
 }
 
