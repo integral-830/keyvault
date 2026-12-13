@@ -23,6 +23,8 @@ enum Command {
     Encrypt(Paths),
     #[command(about = "Decrypt a keyvault file")]
     Decrypt(Paths),
+    #[command(about = "Start the local browser interface")]
+    Web,
 }
 
 #[derive(Args)]
@@ -44,6 +46,7 @@ impl Cli {
                 decrypt_file(&paths.input, &paths.output, || prompt("Passphrase: "))?;
                 ("Decrypted", paths.output)
             }
+            Command::Web => return crate::web::serve().map_err(Error::Io),
         };
         let _ = writeln!(io::stdout().lock(), "{action} to {output:?}");
         Ok(())

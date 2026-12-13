@@ -1,6 +1,6 @@
 # keyvault
 
-`keyvault` is an offline Rust CLI for encrypting and decrypting individual files. It reads files as bytes and uses a fixed 64 KiB streaming buffer, with room for one authentication tag. The input file stays in place.
+`keyvault` encrypts and decrypts individual files through a Rust CLI and a local browser interface. Its encryption engine reads files as bytes and uses a fixed 64 KiB streaming buffer, with room for one authentication tag. The input file stays in place.
 
 ## Install
 
@@ -26,6 +26,18 @@ keyvault --version
 Use a terminal to enter the passphrase. Encryption asks for confirmation. Empty passphrases are rejected. Passphrase entry is hidden and takes place through the controlling terminal. The input must be a regular file, and a symbolic link as the last input path component is rejected. The output must be a new path in an existing directory.
 
 The command exits with status `0` on success, `1` on an operation failure, and `2` on an argument error. Decryption reports invalid headers and incomplete records. An incorrect passphrase or a failed tag check produces an authentication error. Decryption publishes the output after the final record and the entire stream have authenticated.
+
+## Browser interface
+
+```sh
+keyvault web
+# or run from the repository
+cargo run --release -- web
+```
+
+Open the `http://127.0.0.1:…/` address printed in the terminal. Choose **Encrypt** or **Decrypt**, select a file, and enter its passphrase. Select **Download** when the result is ready. The browser and CLI use the same `.enc` format. Press Ctrl-C in the terminal to stop the Axum server after any active operation finishes.
+
+The server listens on a loopback port chosen at launch. All frontend assets are embedded in the executable. Files and passphrases travel only between your browser and the local server. The server processes one file at a time. The browser buffers the download before offering it for saving, so use the CLI when the browser cannot hold the result. Browser passphrases are limited to 1,024 UTF-8 bytes.
 
 ## Encryption design
 

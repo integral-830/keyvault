@@ -1,4 +1,5 @@
 mod cli;
+mod web;
 
 use std::process::ExitCode;
 

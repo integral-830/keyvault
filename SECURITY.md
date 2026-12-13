@@ -13,6 +13,12 @@ Every file uses a fresh random DEK. The KEK is used solely for one AES-GCM key w
 - On normal errors the program attempts to unlink the temporary file. Forced termination or host failure can leave a `.keyvault-*` file containing some or all of the plaintext during decryption. Unlinking leaves blocks, snapshots, swap and backups outside the program's control.
 - Keep the input stable while it is being read. The CLI preserves the existing input and writes a separate output. Encryption leaves the original plaintext on disk. Permissions, timestamps, extended attributes and other source metadata are outside the container format.
 
+## Browser interface
+
+`keyvault web` serves the bundled interface and accepts file operations over HTTP on `127.0.0.1` at a port chosen at launch. It checks the request host and requires the matching origin for uploads. Use the printed URL directly in a trusted browser on the same machine. Browser extensions, local programs, and capture or inspection tools can access data in the browser or loopback connection. [Origin header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin)
+
+The browser sends the passphrase in the upload body. The interface clears the password fields on submission and keeps the result in a temporary browser download object until the user starts another operation or leaves the page. Keyvault uses a private staging directory on the host for the uploaded file and completed result. The staging directory is removed on normal completion and on handled errors. Forced termination can leave `keyvault-web-*` files containing plaintext in the system temporary directory.
+
 ## Process and recovery limits
 
 The program wipes application-owned passphrases, raw keys, KDF work memory and streaming buffers where practical. RustCrypto's zeroization features clear supported cipher state. Terminal input, compiler moves, registers, library internals, operating system caches, swap and crash dumps can retain copies. Run on a trusted host and terminal. Host compromise, privileged inspection, a keylogger and forced termination fall outside this protection. [Zeroize guarantees](https://docs.rs/zeroize/1.9.2/zeroize/#what-guarantees-does-this-crate-provide)
