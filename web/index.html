@@ -3,107 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>File vault · keyvault</title>
+    <title>keyvault</title>
     <link rel="stylesheet" href="/style.css">
-    <script src="/app.js" defer></script>
   </head>
   <body>
-    <header class="topbar">
-      <div class="shell topbar-inner">
-        <a class="brand" href="/" aria-label="keyvault home">
-          <span class="brand-mark" aria-hidden="true"><span class="lock"></span></span>
-          keyvault
-        </a>
-        <span class="local-status"><span aria-hidden="true"></span> Local session</span>
-      </div>
-    </header>
-
-    <main class="shell">
-      <div class="intro">
-        <h1>File vault</h1>
-        <p>Encrypt or decrypt a file with a passphrase.</p>
-      </div>
-
-      <div class="workspace">
-        <form class="card" id="vault-form" aria-labelledby="task-title">
-          <fieldset class="modes" id="modes">
-            <legend class="sr-only">Operation</legend>
-            <label>
-              <input class="sr-only" type="radio" name="mode" value="encrypt" checked>
-              <span><i class="lock" aria-hidden="true"></i> Encrypt</span>
-            </label>
-            <label>
-              <input class="sr-only" type="radio" name="mode" value="decrypt">
-              <span><i class="lock unlocked" aria-hidden="true"></i> Decrypt</span>
-            </label>
-          </fieldset>
-
-          <div class="task">
-            <h2 id="task-title">Encrypt a file</h2>
-            <p id="task-description">Create a passphrase-protected <code>.enc</code> copy.</p>
-          </div>
-
-          <div class="file-fields">
-            <label class="field-label" for="file">Input file</label>
-            <div class="dropzone" id="dropzone">
-              <input id="file" type="file" aria-describedby="file-hint">
-              <span class="file-icon" aria-hidden="true"><i class="upload-icon"></i></span>
-              <span class="file-copy">
-                <span class="file-name" id="file-name">Choose a file</span>
-                <span class="file-hint" id="file-hint">or drop it here</span>
-              </span>
-              <span class="browse" id="browse" aria-hidden="true">Browse files</span>
-            </div>
-          </div>
-
-          <div class="passwords">
-            <div class="field">
-              <label class="field-label" for="passphrase">Passphrase</label>
-              <div class="password-input">
-                <input id="passphrase" type="password" placeholder="Enter passphrase" autocomplete="off" spellcheck="false" required>
-                <button class="reveal" type="button" id="reveal" aria-controls="passphrase">Show<span class="sr-only"> passphrase</span></button>
-              </div>
-            </div>
-            <div class="field" id="confirmation-field">
-              <label class="field-label" for="confirmation">Confirm passphrase</label>
-              <input id="confirmation" type="password" placeholder="Repeat passphrase" autocomplete="off" spellcheck="false" required>
-            </div>
-          </div>
-
-          <p class="error" id="error" role="alert" hidden></p>
-          <button class="primary" id="submit" type="submit">
-            <span class="spinner" id="spinner" aria-hidden="true" hidden></span>
-            <span id="submit-label">Encrypt file</span>
-            <span class="arrow" id="arrow" aria-hidden="true">→</span>
-          </button>
-          <a class="activity-jump" id="activity-jump" href="#activity" hidden>View live activity ↓</a>
-          <p class="sr-only" id="announcement" role="status"></p>
-
-          <div class="result" id="result" hidden>
-            <span class="result-mark" aria-hidden="true">✓</span>
-            <div class="result-copy"><strong>Ready to download</strong><span id="result-name"></span></div>
-            <a class="download" id="download" download>Download <span aria-hidden="true">↓</span></a>
-          </div>
-          <noscript><p class="error">Enable JavaScript to use the file vault.</p></noscript>
-        </form>
-
-        <aside class="side activity" id="activity" aria-labelledby="activity-title">
-          <div class="activity-heading">
-            <h2 id="activity-title">Live activity</h2>
-            <span class="activity-state" id="activity-state" data-state="idle" role="status">Idle</span>
-          </div>
-          <p class="activity-intro">Follow key operations and authenticated chunks as they happen.</p>
-          <dl class="activity-metrics">
-            <div><dt>Chunks processed</dt><dd id="activity-chunks">0</dd></div>
-            <div><dt>Data processed</dt><dd id="activity-bytes">0 bytes</dd></div>
-          </dl>
-          <div class="activity-console" role="region" aria-label="Activity log" tabindex="0">
-            <p class="activity-empty" id="activity-empty">Waiting for an operation</p>
-            <ol class="activity-log" id="activity-log"></ol>
-          </div>
-          <p class="activity-note"><i class="lock" aria-hidden="true"></i> Activity shows operation details and counts. Keep your passphrase to recover your file.</p>
-        </aside>
-      </div>
-    </main>
+    <div id="root"></div>
+    <script src="/app.js"></script>
   </body>
 </html>
