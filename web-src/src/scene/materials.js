@@ -36,6 +36,8 @@ const fragmentShader = /* glsl */ `
   uniform vec2 uFogRange;
   uniform float uRings;
   uniform float uBand;
+  uniform vec2 uHit;      // cursor projected onto the lock face (local xy)
+  uniform float uRipple;  // 0..1, driven by cursor speed
   varying vec3 vN;
   varying vec3 vV;
   varying vec3 vW;
@@ -48,11 +50,18 @@ const fragmentShader = /* glsl */ `
     vec3 n = normalize(vN);
     if (!gl_FrontFacing) n = -n;
     // Machined concentric grooves: tilt the normal radially so a flat face
-    // catches light in rings instead of one blown-out sheet.
+    // catches light in rings instead of one blown-out sheet. The grooves drift
+    // and wobble slowly, and the cursor drops ripples into them like liquid metal.
     if (uRings > 0.0) {
       float rr = length(vLocal.xy);
       vec2 dir = vLocal.xy / max(rr, 1e-4);
-      n = normalize(n + vec3(dir * sin(rr * 42.0) * 0.22 * uRings, 0.0));
+      float wobble = sin(atan(dir.y, dir.x) * 3.0 + uTime * 0.6) * 0.9;
+      n = normalize(n + vec3(dir * sin(rr * 42.0 - uTime * 1.4 + wobble) * 0.22 * uRings, 0.0));
+
+      vec2 toHit = vLocal.xy - uHit;
+      float hd = length(toHit);
+      float wave = sin(hd * 24.0 - uTime * 9.0) * exp(-hd * 1.5) * uRipple;
+      n = normalize(n + vec3(toHit / max(hd, 1e-4) * wave * 0.6, 0.0));
     }
     vec3 v = normalize(vV);
     float fres = pow(1.0 - max(dot(n, v), 0.0), 2.4);
@@ -96,6 +105,8 @@ export function chromeMaterial({ pulses = false, dim = 1, rings = 0, band = 1 } 
       uDim: { value: dim },
       uRings: { value: rings },
       uBand: { value: band },
+      uHit: { value: new THREE.Vector2(99, 99) },
+      uRipple: { value: 0 },
       uFog: { value: FOG },
       uFogRange: FOG_RANGE,
     },

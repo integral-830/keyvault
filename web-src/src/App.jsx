@@ -6,8 +6,16 @@ import { Cursor, Magnetic, Preloader, Scramble, reducedMotion, useReveal } from 
 import { fileSize, runOperation, suggestedName } from './vault.js';
 
 const MODES = {
-  encrypt: { title: 'Seal a file.', action: 'Seal file', busy: 'Sealing', desc: 'Wrap any file in a passphrase-protected .enc vault. Argon2id derives the key; AES-256-GCM seals it in 64 KiB records.' },
-  decrypt: { title: 'Open a vault.', action: 'Open vault', busy: 'Opening', desc: 'Recover the original from a keyvault .enc file. Every record is authenticated before a single byte is released.' },
+  encrypt: {
+    title: 'Seal a file.', action: 'Seal file', busy: 'Sealing',
+    desc: 'Wrap any file in a passphrase-protected .enc vault. Argon2id derives the key; AES-256-GCM seals it in 64 KiB records.',
+    steps: ['Drop any file', 'Choose a strong passphrase', 'Download the sealed .enc'],
+  },
+  decrypt: {
+    title: 'Open a vault.', action: 'Open vault', busy: 'Opening',
+    desc: 'Recover the original from a keyvault .enc file. Every record is authenticated before a single byte is released.',
+    steps: ['Drop a .enc vault', 'Enter its passphrase', 'Download the original'],
+  },
 };
 const STATIONS = ['Vault', 'Seal', 'Stream', 'Key'];
 
@@ -177,7 +185,7 @@ export default function App() {
           busy={busy} error={error} result={result} chunks={log.chunks}
           passRef={passRef} confirmRef={confirmRef} onSubmit={onSubmit}
         />
-        <Stream log={log} mode={mode} />
+        <Stream log={log} mode={mode} total={file?.size ?? 0} />
         <KeySection goTo={goTo} />
       </main>
     </>
@@ -243,63 +251,74 @@ function Seal(props) {
 
   return (
     <section className="st st-seal" data-station id="seal">
-      <form className="panel" ref={panel} onSubmit={onSubmit}>
-        <div className="panel-head" data-reveal><span className="idx">01</span><span className="tag">Seal</span></div>
-        <div data-reveal><Scramble as="h2" className="panel-title" text={m.title} key={mode} /></div>
-        <p className="panel-desc" data-reveal>{m.desc}</p>
+      <form className="panel split" ref={panel} onSubmit={onSubmit}>
+        <div className="col col-info">
+          <div className="panel-head" data-reveal><span className="idx">01</span><span className="tag">Seal</span></div>
+          <div data-reveal><Scramble as="h2" className="panel-title" text={m.title} key={mode} /></div>
+          <p className="panel-desc" data-reveal>{m.desc}</p>
+          {/* Steps tick off as the user goes: file chosen, then output ready. */}
+          <ol className="steps" data-reveal>
+            {m.steps.map((s, i) => {
+              const done = i === 0 ? !!file : !!result;
+              return <li key={s} className={done ? 'done' : ''}><span>{done ? '✓' : String(i + 1).padStart(2, '0')}</span>{s}</li>;
+            })}
+          </ol>
 
-        <div className="modes" role="radiogroup" aria-label="Operation" data-reveal>
-          <span className="modes-pill" style={{ transform: `translateX(${mode === 'decrypt' ? '100%' : '0'})` }} aria-hidden="true" />
-          {['encrypt', 'decrypt'].map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={mode === k} className={mode === k ? 'on' : ''} onClick={() => changeMode(k)} disabled={busy} data-cursor={k === 'encrypt' ? 'Lock' : 'Unlock'}>
-              {k === 'encrypt' ? 'Encrypt' : 'Decrypt'}
-            </button>
-          ))}
-        </div>
-
-        <label
-          className={`drop${file ? ' has-file' : ''}${dragging ? ' dragging' : ''}`}
-          data-reveal data-cursor={file ? 'Swap' : 'Drop'}
-          onDragOver={(e) => { e.preventDefault(); if (!busy) setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-        >
-          <input type="file" disabled={busy} onChange={(e) => selectFile(e.target.files[0] ?? null)} />
-          <span className="drop-ico" aria-hidden="true">{file ? '◆' : '+'}</span>
-          <span className="drop-copy">
-            <strong>{file ? file.name : 'Drop a file or browse'}</strong>
-            <small>{file ? fileSize(file.size) : 'Processed locally by the vault — never uploaded anywhere'}</small>
-          </span>
-        </label>
-
-        <div className="fields" data-reveal>
-          <div className="field">
-            <label htmlFor="pass">Passphrase</label>
-            <div className="pass-wrap">
-              <input id="pass" ref={passRef} type={reveal ? 'text' : 'password'} autoComplete="off" spellCheck="false" disabled={busy} required placeholder="••••••••••" />
-              <button type="button" className="reveal" onClick={() => setReveal((v) => !v)} disabled={busy} data-cursor={reveal ? 'Hide' : 'Show'}>{reveal ? 'Hide' : 'Show'}</button>
-            </div>
+          <div className="modes" role="radiogroup" aria-label="Operation" data-reveal>
+            <span className="modes-pill" style={{ transform: `translateX(${mode === 'decrypt' ? '100%' : '0'})` }} aria-hidden="true" />
+            {['encrypt', 'decrypt'].map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={mode === k} className={mode === k ? 'on' : ''} onClick={() => changeMode(k)} disabled={busy} data-cursor={k === 'encrypt' ? 'Lock' : 'Unlock'}>
+                {k === 'encrypt' ? 'Encrypt' : 'Decrypt'}
+              </button>
+            ))}
           </div>
-          {mode === 'encrypt' && (
+        </div>
+
+        <div className="col col-form">
+          <label
+            className={`drop${file ? ' has-file' : ''}${dragging ? ' dragging' : ''}`}
+            data-reveal data-cursor={file ? 'Swap' : 'Drop'}
+            onDragOver={(e) => { e.preventDefault(); if (!busy) setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+          >
+            <input type="file" disabled={busy} onChange={(e) => selectFile(e.target.files[0] ?? null)} />
+            <span className="drop-ico" aria-hidden="true">{file ? '◆' : '+'}</span>
+            <span className="drop-copy">
+              <strong>{file ? file.name : 'Drop a file here'}</strong>
+              <small>{file ? `${fileSize(file.size)} · click to swap` : 'or click to browse · never leaves this machine'}</small>
+            </span>
+          </label>
+
+          <div className="fields" data-reveal>
             <div className="field">
-              <label htmlFor="confirm">Confirm</label>
-              <input id="confirm" ref={confirmRef} type="password" autoComplete="off" spellCheck="false" disabled={busy} required placeholder="••••••••••" />
+              <label htmlFor="pass">Passphrase</label>
+              <div className="pass-wrap">
+                <input id="pass" ref={passRef} type={reveal ? 'text' : 'password'} autoComplete="off" spellCheck="false" disabled={busy} required placeholder="••••••••••" />
+                <button type="button" className="reveal" onClick={() => setReveal((v) => !v)} disabled={busy} data-cursor={reveal ? 'Hide' : 'Show'}>{reveal ? 'Hide' : 'Show'}</button>
+              </div>
             </div>
-          )}
+            {mode === 'encrypt' && (
+              <div className="field">
+                <label htmlFor="confirm">Confirm</label>
+                <input id="confirm" ref={confirmRef} type="password" autoComplete="off" spellCheck="false" disabled={busy} required placeholder="••••••••••" />
+              </div>
+            )}
+          </div>
+
+          {error && <p className="error" role="alert">{error}</p>}
+
+          <div className="submit-row" data-reveal>
+            <Magnetic>
+              <button className="submit" type="submit" disabled={busy} data-cursor={busy ? 'Wait' : 'Go'}>
+                <span>{busy ? `${m.busy} · ${chunks} chunk${chunks === 1 ? '' : 's'}` : m.action}</span>
+                <span className="submit-ico" aria-hidden="true">{busy ? <i className="spin" /> : '→'}</span>
+              </button>
+            </Magnetic>
+          </div>
+
+          {result && <Result result={result} />}
         </div>
-
-        {error && <p className="error" role="alert">{error}</p>}
-
-        <div className="submit-row" data-reveal>
-          <Magnetic>
-            <button className="submit" type="submit" disabled={busy} data-cursor={busy ? 'Wait' : 'Go'}>
-              <span>{busy ? `${m.busy} · ${chunks} chunk${chunks === 1 ? '' : 's'}` : m.action}</span>
-              <span className="submit-ico" aria-hidden="true">{busy ? <i className="spin" /> : '→'}</span>
-            </button>
-          </Magnetic>
-        </div>
-
-        {result && <Result result={result} />}
       </form>
     </section>
   );
@@ -320,7 +339,7 @@ function Result({ result }) {
   );
 }
 
-function Stream({ log, mode }) {
+function Stream({ log, mode, total }) {
   const panel = useReveal();
   const listRef = useRef(null);
   const prev = useRef(0);
@@ -341,32 +360,44 @@ function Stream({ log, mode }) {
   }, [log.entries.length]);
 
   const state = log.status.toLowerCase();
+  // bytes counts processed plaintext; a decrypt ends just under the .enc size,
+  // so 100% is only shown once the vault reports the output is ready.
+  const done = state === 'complete' || state === 'transferring';
+  const pct = done ? 100 : total ? Math.min(99, Math.floor((log.bytes / total) * 100)) : 0;
   return (
     <section className="st st-stream" data-station id="stream">
-      <div className="panel" ref={panel}>
-        <div className="panel-head" data-reveal><span className="idx">02</span><span className="tag">Stream</span></div>
-        <div data-reveal><Scramble as="h2" className="panel-title" text="Watch it stream." /></div>
-        <p className="panel-desc" data-reveal>
-          Every record the vault {mode === 'encrypt' ? 'seals' : 'authenticates'} sends a pulse down the spine. Nothing here shows your data — only counts and stages.
-        </p>
-        <div className="metrics" data-reveal>
-          <div><span>Status</span><strong className={`s-${state}`}><i aria-hidden="true" />{log.status}</strong></div>
-          <div><span>Chunks</span><strong>{log.chunks.toLocaleString()}</strong></div>
-          <div><span>Data</span><strong>{fileSize(log.bytes)}</strong></div>
+      <div className="panel split" ref={panel}>
+        <div className="col col-info">
+          <div className="panel-head" data-reveal><span className="idx">02</span><span className="tag">Stream</span></div>
+          <div data-reveal><Scramble as="h2" className="panel-title" text="Watch it stream." /></div>
+          <p className="panel-desc" data-reveal>
+            Every record the vault {mode === 'encrypt' ? 'seals' : 'authenticates'} sends a pulse down the spine. Nothing here shows your data — only counts and stages.
+          </p>
+          <div className={`progress s-${state}`} data-reveal>
+            <p className="pct" aria-label={`${pct} percent processed`}>{pct}<span aria-hidden="true">%</span></p>
+            <div className="bar" aria-hidden="true"><span style={{ transform: `scaleX(${pct / 100})` }} /></div>
+          </div>
+          <div className="metrics" data-reveal>
+            <div><span>Status</span><strong className={`s-${state}`}><i aria-hidden="true" />{log.status}</strong></div>
+            <div><span>Chunks</span><strong>{log.chunks.toLocaleString()}</strong></div>
+            <div><span>Data</span><strong>{fileSize(log.bytes)}</strong></div>
+          </div>
         </div>
-        <div className="console" data-reveal data-lenis-prevent tabIndex={0} role="log" aria-label="Operation activity">
-          {log.entries.length === 0
-            ? <p className="console-empty">&gt; awaiting operation<span className="caret" aria-hidden="true" /></p>
-            : (
-              <ol ref={listRef}>
-                {log.entries.map((e) => (
-                  <li key={e.id} data-kind={e.kind}>
-                    <span className="k" aria-hidden="true">{e.kind === 'failure' ? '×' : e.kind === 'final' ? '◆' : '›'}</span>
-                    <span><strong>{e.title}</strong><small>{e.detail}</small></span>
-                  </li>
-                ))}
-              </ol>
-            )}
+        <div className="col col-log">
+          <div className="console" data-reveal data-lenis-prevent tabIndex={0} role="log" aria-label="Operation activity">
+            {log.entries.length === 0
+              ? <p className="console-empty">&gt; awaiting operation<span className="caret" aria-hidden="true" /></p>
+              : (
+                <ol ref={listRef}>
+                  {log.entries.map((e) => (
+                    <li key={e.id} data-kind={e.kind}>
+                      <span className="k" aria-hidden="true">{e.kind === 'failure' ? '×' : e.kind === 'final' ? '◆' : '›'}</span>
+                      <span><strong>{e.title}</strong><small>{e.detail}</small></span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+          </div>
         </div>
       </div>
     </section>
@@ -377,23 +408,23 @@ function KeySection({ goTo }) {
   const panel = useReveal();
   return (
     <section className="st st-key" data-station>
-      <div className="key-wrap" ref={panel}>
+      <div className="panel key-panel" ref={panel}>
         <div className="panel-head" data-reveal><span className="idx">03</span><span className="tag">Key</span></div>
         <h2 className="key-title" data-reveal>
           <Scramble className="line" text="The passphrase" duration={1100} />
           <Scramble className="line iris" text="is the only key." delay={250} duration={1100} />
         </h2>
         <dl className="specs" data-reveal>
-          <div><dt>KDF</dt><dd>Argon2id v1.3 · 64 MiB · 3 passes · 4 lanes</dd></div>
-          <div><dt>Cipher</dt><dd>AES-256-GCM · STREAM BE32 · 64 KiB records</dd></div>
-          <div><dt>Format</dt><dd>v1 · 109-byte authenticated header</dd></div>
+          <div><dt>KDF</dt><dd><b>Argon2id</b>v1.3 · 64 MiB · 3 passes · 4 lanes</dd></div>
+          <div><dt>Cipher</dt><dd><b>AES-256</b>GCM · STREAM BE32 · 64 KiB records</dd></div>
+          <div><dt>Format</dt><dd><b>v1</b>109-byte authenticated header</dd></div>
         </dl>
-        <div data-reveal>
+        <div className="key-foot" data-reveal>
           <Magnetic>
             <button type="button" className="ghost-btn" onClick={() => goTo(0)} data-cursor="Up">Back to the vault ↑</button>
           </Magnetic>
+          <p className="fine">No recovery exists without the exact passphrase. Keep it strong, keep it unique, keep a backup.</p>
         </div>
-        <p className="fine" data-reveal>No recovery exists without the exact passphrase. Keep it strong, keep it unique, keep a backup.</p>
       </div>
     </section>
   );

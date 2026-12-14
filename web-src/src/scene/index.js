@@ -12,9 +12,9 @@ THREE.ColorManagement.enabled = false;
 // One camera pose per page section ([data-station] in the DOM, in order).
 const STATIONS = [
   { pos: [0, -0.5, 9.5], look: [0, -1, 0] },           // vault gate: ring sits in the upper 60%, type below
-  { pos: [-4.4, -6.4, 9.2], look: [-5.6, -7.2, 0] },   // seal: spine sits right of the panel
-  { pos: [5.0, -16.4, 9.0], look: [6.1, -17, 0.5] },   // stream: spine sits left of the panel
-  { pos: [11, -13, 44], look: [11, -14, 0] },          // key: whole spine on the left third, type on the right
+  { pos: [-5.0, -6.4, 9.2], look: [-6.2, -7.2, 0] },   // seal: spine sits right of the 58rem panel
+  { pos: [6.0, -16.4, 9.0], look: [7.1, -17, 0.5] },   // stream: spine sits left of the 58rem panel
+  { pos: [13, -13, 44], look: [13, -14, 0] },          // key: whole spine on the left third, panel on the right
 ].map((s) => ({ pos: new THREE.Vector3(...s.pos), look: new THREE.Vector3(...s.look) }));
 
 const INTRO_FROM = { pos: new THREE.Vector3(0, 4, 36), look: new THREE.Vector3(0, -2, 0) };
@@ -73,10 +73,26 @@ export function createScene(canvas, { onStation } = {}) {
   resize();
   addEventListener('resize', resize);
 
+  // mouse: eased NDC for camera parallax. pointer: raw position + velocity
+  // (px/ms) that drives the liquid flowmap and the lock's ripples.
   const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+  const pointer = { u: 0.5, v: 0.5, ndcX: 0, ndcY: 0, vx: 0, vy: 0, tvx: 0, tvy: 0, speed: 0, px: 0, py: 0, last: 0 };
   const onMove = (e) => {
     mouse.tx = (e.clientX / innerWidth) * 2 - 1;
     mouse.ty = -((e.clientY / innerHeight) * 2 - 1);
+    const now = performance.now();
+    if (pointer.last) {
+      const ms = Math.max(8, now - pointer.last); // floor: bursts of events can't spike the speed
+      pointer.tvx = (e.clientX - pointer.px) / ms;
+      pointer.tvy = -(e.clientY - pointer.py) / ms; // flowmap uv has y pointing up
+    }
+    pointer.px = e.clientX;
+    pointer.py = e.clientY;
+    pointer.last = now;
+    pointer.u = e.clientX / innerWidth;
+    pointer.v = 1 - e.clientY / innerHeight;
+    pointer.ndcX = mouse.tx;
+    pointer.ndcY = mouse.ty;
   };
   addEventListener('pointermove', onMove, { passive: true });
 
@@ -152,10 +168,22 @@ export function createScene(canvas, { onStation } = {}) {
     }
     spine.wire.material.uniforms.uPulses.value.fromArray(state.pulses);
 
+    // Pointer velocity eases toward the latest reading, and back to zero once
+    // the cursor has been still for a moment, so the liquid settles.
+    if (performance.now() - pointer.last > 40) pointer.tvx = pointer.tvy = 0;
+    const k = pointer.tvx || pointer.tvy ? 0.5 : 0.1;
+    pointer.vx += (pointer.tvx - pointer.vx) * k;
+    pointer.vy += (pointer.tvy - pointer.vy) * k;
+    const speed = Math.hypot(pointer.vx, pointer.vy);
+    if (speed > 3) { pointer.vx *= 3 / speed; pointer.vy *= 3 / speed; } // cap flicks
+    pointer.speed = Math.min(3, speed);
+
     spine.update(dt, time, state);
-    gate.update(dt, time, { mouse, flash: state.flash });
+    gate.update(dt, time, { mouse, flash: state.flash, pointer, camera });
     particles.update(time, state.focus, pixel);
-    post.render(time, 0.012 + state.boost * 0.004);
+    // Full liquid on the hero lock, a subtler wake on the other stations.
+    const liquid = reduced ? 0 : 1 - 0.7 * clamp01(f);
+    post.render(time, 0.012 + state.boost * 0.004, { pointer, liquid, dt });
 
     if (!reduced) raf = requestAnimationFrame(frame);
   }

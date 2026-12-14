@@ -71,7 +71,15 @@ export function createGate(scene) {
 
   const flashColor = new THREE.Color();
 
-  function update(dt, time, { mouse, flash }) {
+  // Cursor → point on the lock face, so ripples start where the pointer is.
+  const raycaster = new THREE.Raycaster();
+  const face = new THREE.Plane();
+  const normal = new THREE.Vector3();
+  const hit = new THREE.Vector3();
+  const ndc = new THREE.Vector2();
+  let ripple = 0;
+
+  function update(dt, time, { mouse, flash, pointer, camera }) {
     group.rotation.y += (mouse.x * 0.28 - group.rotation.y) * 0.06;
     group.rotation.x += (-mouse.y * 0.16 + Math.sin(time * 0.5) * 0.03 - group.rotation.x) * 0.06;
     ring.rotation.z = time * 0.05;
@@ -81,6 +89,18 @@ export function createGate(scene) {
       m.uniforms.uFlash.value = flash.amount;
       m.uniforms.uFlashColor.value = flashColor.set(flash.color);
     }
+
+    group.updateMatrixWorld();
+    normal.set(0, 0, 1).applyQuaternion(group.quaternion);
+    face.setFromNormalAndCoplanarPoint(normal, group.position);
+    raycaster.setFromCamera(ndc.set(pointer.ndcX, pointer.ndcY), camera);
+    if (raycaster.ray.intersectPlane(face, hit)) {
+      group.worldToLocal(hit);
+      discMat.uniforms.uHit.value.lerp(hit, 0.2); // Vector2.lerp reads only x/y
+    }
+    // Faster cursor → stronger ripple; it settles back to a calm surface in ~1s.
+    ripple = Math.min(1, ripple * Math.pow(0.2, dt) + pointer.speed * dt * 2.2);
+    discMat.uniforms.uRipple.value = ripple;
     streak.material.uniforms.uI.value = 0.5 + flash.amount * 1.2 + Math.sin(time * 0.7) * 0.06;
   }
 
